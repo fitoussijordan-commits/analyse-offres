@@ -23,7 +23,8 @@ export interface DebugOrder { id: number; name: string; partnerName?: string; in
   // Unités de la campagne dans cette commande, type de commande Odoo (x_type_de_commande_id,
   // informatif) et drapeau réassort : la commande contient un article que ce client avait
   // déjà commandé plus tôt dans la campagne.
-  qty?: number; typeCommande?: string; reassort?: boolean; }
+  qty?: number; typeCommande?: string; reassort?: boolean;
+  delegue?: string; }   // vendeur (DC) de la commande : user_id Odoo
 
 export interface OffreAnalyse {
   offre: { code: string; label: string };
@@ -142,7 +143,7 @@ async function orderFields(session: odoo.OdooSession): Promise<string[]> {
 function infosCommande(o: any, qtyByOrder: Record<number, number>) {
   const typeCommande = Array.isArray(o.x_type_de_commande_id) ? String(o.x_type_de_commande_id[1] || "") : undefined;
   // Le drapeau réassort est posé plus tard (2e commande d'un article par un même client).
-  return { qty: qtyByOrder[o.id] || 0, typeCommande, reassort: false };
+  return { qty: qtyByOrder[o.id] || 0, typeCommande, reassort: false, delegue: Array.isArray(o.user_id) ? String(o.user_id[1] || "") : undefined };
 }
 
 /** Complète le coût unitaire des lignes sans purchase_price avec le coût actuel du produit. */

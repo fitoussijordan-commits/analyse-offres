@@ -300,7 +300,7 @@ function odooOrderUrl(baseUrl: string, orderId: number): string {
 }
 
 // Construit la liste dédoublonnée des commandes (offres + notes), comme l'onglet Excel "Toutes Commandes"
-interface CmdRow { id: number; name: string; partner: string; code: string; label: string; type: "Offre" | "Note"; ca: number; avenir: boolean; orderTotal: number; dateExpedition?: string; qty: number; typeCommande?: string; reassort: boolean; }
+interface CmdRow { id: number; name: string; partner: string; code: string; label: string; type: "Offre" | "Note"; ca: number; avenir: boolean; orderTotal: number; dateExpedition?: string; qty: number; typeCommande?: string; reassort: boolean; delegue?: string; }
 function buildCommandes(result: CampaignResult): CmdRow[] {
   const seen = new Set<string>();
   const rows: CmdRow[] = [];
@@ -309,7 +309,7 @@ function buildCommandes(result: CampaignResult): CmdRow[] {
       const n = o.name.replace(" (note)", "");
       if (seen.has(n)) continue;
       seen.add(n);
-      rows.push({ id: o.id, name: n, partner: o.partnerName ?? "", code: r.offre.code, label: r.offre.label, type: "Offre", ca: o.ca ?? 0, avenir: !o.invoiced, orderTotal: o.orderTotal ?? 0, dateExpedition: o.dateExpedition, qty: o.qty ?? 0, typeCommande: o.typeCommande, reassort: !!o.reassort });
+      rows.push({ id: o.id, name: n, partner: o.partnerName ?? "", code: r.offre.code, label: r.offre.label, type: "Offre", ca: o.ca ?? 0, avenir: !o.invoiced, orderTotal: o.orderTotal ?? 0, dateExpedition: o.dateExpedition, qty: o.qty ?? 0, typeCommande: o.typeCommande, reassort: !!o.reassort, delegue: o.delegue });
     }
   }
   for (const c of result.catchalls) {
@@ -317,7 +317,7 @@ function buildCommandes(result: CampaignResult): CmdRow[] {
       const n = o.name.replace(" (note)", "");
       if (seen.has(n)) continue;
       seen.add(n);
-      rows.push({ id: o.id, name: n, partner: o.partnerName ?? "", code: c.codeInterne, label: "Note interne", type: "Note", ca: o.ca ?? 0, avenir: !o.invoiced, orderTotal: o.orderTotal ?? 0, dateExpedition: o.dateExpedition, qty: o.qty ?? 0, typeCommande: o.typeCommande, reassort: !!o.reassort });
+      rows.push({ id: o.id, name: n, partner: o.partnerName ?? "", code: c.codeInterne, label: "Note interne", type: "Note", ca: o.ca ?? 0, avenir: !o.invoiced, orderTotal: o.orderTotal ?? 0, dateExpedition: o.dateExpedition, qty: o.qty ?? 0, typeCommande: o.typeCommande, reassort: !!o.reassort, delegue: o.delegue });
     }
   }
   return rows.sort((a, b) => a.name.localeCompare(b.name));
@@ -954,7 +954,7 @@ function CommandesTab({ result, baseUrl }: { result: CampaignResult; baseUrl: st
   const [q, setQ] = useState("");
   const [filtreType, setFiltreType] = useState<"tout" | "reassort" | "autre">("tout");
   const all = buildCommandes(result);
-  const parTexte = q.trim() ? all.filter(r => (r.name + " " + r.partner + " " + r.code + " " + r.label + " " + (r.typeCommande || "")).toLowerCase().includes(q.trim().toLowerCase())) : all;
+  const parTexte = q.trim() ? all.filter(r => (r.name + " " + r.partner + " " + (r.delegue || "") + " " + r.code + " " + r.label + " " + (r.typeCommande || "")).toLowerCase().includes(q.trim().toLowerCase())) : all;
   const filtered = filtreType === "tout" ? parTexte : parTexte.filter(r => filtreType === "reassort" ? r.reassort : !r.reassort);
   const nbReassort = all.filter(r => r.reassort).length;
   const aDesTypes = all.some(r => r.typeCommande);
@@ -985,7 +985,7 @@ function CommandesTab({ result, baseUrl }: { result: CampaignResult; baseUrl: st
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead style={{ position: "sticky", top: 0, zIndex: 1 }}>
               <tr style={{ background: C.bg }}>
-                {["Commande", "Client", "Source", "Libellé", "Type de cde", "Unités", "CA offre", "Total cmd", "Poids", "Type", ""].map((h, i) => <th key={i} style={{ padding: "10px 14px", fontSize: 11, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.04em", textAlign: i >= 5 && i <= 8 ? "right" : i === 9 ? "center" : "left", borderBottom: `1px solid ${C.border}` }}>{h}</th>)}
+                {["Commande", "Client", "DC", "Source", "Libellé", "Type de cde", "Unités", "CA offre", "Total cmd", "Poids", "Type", ""].map((h, i) => <th key={i} style={{ padding: "10px 14px", fontSize: 11, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.04em", textAlign: i >= 6 && i <= 9 ? "right" : i === 10 ? "center" : "left", borderBottom: `1px solid ${C.border}` }}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -995,6 +995,7 @@ function CommandesTab({ result, baseUrl }: { result: CampaignResult; baseUrl: st
                   <tr key={r.name} style={{ background: isNote ? "#fff7ed" : ri % 2 ? "#f9fafb" : C.white }}>
                     <td style={{ padding: "9px 14px", fontSize: 13, fontWeight: 600, color: C.text, borderBottom: `1px solid ${C.border}`, fontFamily: "monospace" }}>{r.name}</td>
                     <td style={{ padding: "9px 14px", fontSize: 13, color: C.textSec, borderBottom: `1px solid ${C.border}` }}>{r.partner || "—"}</td>
+                    <td style={{ padding: "9px 14px", fontSize: 12, color: C.textSec, borderBottom: `1px solid ${C.border}`, whiteSpace: "nowrap" }}>{r.delegue || "—"}</td>
                     <td style={{ padding: "9px 14px", fontSize: 13, fontWeight: 600, color: isNote ? "#f97316" : C.teal, borderBottom: `1px solid ${C.border}`, fontFamily: "monospace" }}>{r.code}</td>
                     <td style={{ padding: "9px 14px", fontSize: 13, color: C.textSec, borderBottom: `1px solid ${C.border}` }}>{r.label}</td>
                     <td style={{ padding: "9px 14px", fontSize: 12, borderBottom: `1px solid ${C.border}`, whiteSpace: "nowrap" }}>
